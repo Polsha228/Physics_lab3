@@ -8,20 +8,29 @@ internal static class Program
 {
     public static void Main()
     {
-        
-        
-        Vector2 positionWall = new Vector2(0, Renderer.width - 100);
-        Vector2 positionWall2 = new Vector2(Renderer.height - 100, 0);
-        Vector2 wallNorm = new Vector2(0, -1);
-        Vector2 wallNorm2 = new Vector2(-1, 0);
-        Vector2 velocity = new Vector2(200, 0);
         int gravity = 980;
+        int bodiesCount = 5;
+        int wallsCount = 4;
 
         var bodies = Renderer.Bodies;
-        Body body = new Body(new Vector2(0, 50), new Vector2(300, 0), 20f, 0.2f, Raylib_cs.Color.White);
-        Body body2 = new Body(new Vector2(0, 50), new Vector2(400, 0), 15f, 0.4f, Raylib_cs.Color.White);
-        bodies.Add(body);
-        bodies.Add(body2);
+        var walls = Renderer.Walls;
+        
+
+        for (int i = 0; i < bodiesCount; i++)
+        {
+            
+            Body body = new Body(new Vector2(0, 50), new Vector2(Random.Shared.Next(250, 1000), 0), 20, 0.2f, Raylib_cs.Color.White);
+            bodies.Add(body);
+        }
+
+        for (int i = 0; i < bodiesCount / 2; i++)
+        {
+            Wall wall = new Wall(new Vector2(0, Renderer.height - 20) * i , 20, 800);
+            Wall wall2 = new Wall(new Vector2(Renderer.width - 20, 0) * i, 800, 20);
+            walls.Add(wall);
+            walls.Add(wall2);
+        }
+        
         
         Raylib.InitWindow(Renderer.height, Renderer.width, "Simulation");
 
@@ -38,45 +47,51 @@ internal static class Program
                 float stateY = bodies[i].position.Y + bodies[i].radius;
                 float stateX = bodies[i].position.X + bodies[i].radius;
 
-                if (stateY > positionWall.Y)
+
+                for (int b = 0; b < bodiesCount; b++)
                 {
-                    bodies[i].position.Y = positionWall.Y - bodies[i].radius;
-
-                    float velocityDotNormal = Vector2.Dot(bodies[i].velocity, wallNorm);
-                    var j = -(1.0f + 0.5f) * velocityDotNormal;
-                    var impulse = wallNorm * j;
-                    bodies[i].velocity += impulse;
-                }
-
-                if (stateX > positionWall2.X)
-                {
-                    bodies[i].position.X = positionWall2.X - bodies[i].radius;
-
-                    float velocityDotNormal = Vector2.Dot(bodies[i].velocity, wallNorm2);
-                    if (velocityDotNormal < 0)
+                    
+                    //столкновение боди с боди
+                    for (int d = b + 1; d < bodiesCount; d++)
                     {
+                        var bodyA = bodies[b];
+                        var bodyB =  bodies[d];
+                        var normal = Renderer.Collision(bodyA, bodyB);
+                        if (normal == Vector2.Zero) continue;
+                        
+                        float velocityDotNormal = Vector2.Dot(bodyA.velocity, normal);
                         var j = -(1.0f + 0.5f) * velocityDotNormal;
-                        var impulse = wallNorm2 * j;
-                        bodies[i].velocity += impulse;
+                        var impulse = normal * j;
+                        bodyA.velocity += impulse;
+                    }
+
+                    //столкновение боди и стен
+                    for (int w = 0; w < wallsCount; w++)
+                    {
+                        
                     }
                 }
+                
+            }
+            
+            Raylib.BeginDrawing();
+            Raylib.ClearBackground(Color.Black);
+            Raylib.DrawText("Hello, world!", 20, 20, 20, Color.White);
 
+            foreach (var body in bodies)
+            {
+                Raylib.DrawRectangle((int)body.position.X, (int)body.position.Y, body.radius,body.radius , Color.White );
+            }
+            
 
-
-                Raylib.BeginDrawing();
-                Raylib.ClearBackground(Color.Black);
-                Raylib.DrawText("Hello, world!", 12, 12, 20, Color.White);
-                for (int g = 0; g < bodies.Count; g++)
-                {
-                    Raylib.DrawCircleV(bodies[g].position, bodies[g].radius, bodies[g].color);
-                }
+            foreach (var wall in walls)
+            {
+                Raylib.DrawRectangle((int)wall.position.X, (int)wall.position.Y, wall.width, wall.height, Color.Red);
             }
 
-            Raylib.DrawRectangle((int)positionWall.X, (int)positionWall.Y, 800, 1, Color.Red);
-                Raylib.DrawRectangle((int)positionWall2.X, (int)positionWall2.Y, 1, 800, Color.Green);
-                Raylib.EndDrawing();
-            }
+            Raylib.EndDrawing();
+        }
 
-            Raylib.CloseWindow();
+        Raylib.CloseWindow();
     }
 }
