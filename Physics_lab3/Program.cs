@@ -9,28 +9,39 @@ internal static class Program
     public static void Main()
     {
         int gravity = 980;
-        int bodiesCount = 5;
+        int bodiesCount = 50;
         int wallsCount = 4;
 
-        var bodies = Renderer.Bodies;
-        var walls = Renderer.Walls;
+        var slow = Renderer.slowBodies;
+        var fast = Renderer.fastBodies;
+        var walls = Renderer.walls;
         
+        var addSlow = Random.Shared.Next(0, bodiesCount);
+        var addFast = bodiesCount - addSlow;
 
-        for (int i = 0; i < bodiesCount; i++)
+        for (int i = 0; i < addSlow; i++)
         {
-            
-            Body body = new Body(new Vector2(0, 50), new Vector2(Random.Shared.Next(250, 1000), 0), 20, 0.2f, Raylib_cs.Color.White);
-            bodies.Add(body);
+            Body body = new Body(new Vector2(50, Random.Shared.Next(60, 740)), new Vector2(Random.Shared.Next(250, 800), 0), 20, 20, Color.Green);
+            slow.Add(body);
+        }
+        
+        for (int i = 0; i < addFast; i++)
+        {
+            Body body = new Body(new Vector2(50, Random.Shared.Next(60, 740)), new Vector2(Random.Shared.Next(1500, 2500), 0), 20, 20, Color.White);
+            fast.Add(body);
         }
 
-        for (int i = 0; i < bodiesCount / 2; i++)
+        for (int i = 0; i < wallsCount / 2; i++)
         {
-            Wall wall = new Wall(new Vector2(0, Renderer.height - 20) * i , 20, 800);
-            Wall wall2 = new Wall(new Vector2(Renderer.width - 20, 0) * i, 800, 20);
+            Body wall = new Body(new Vector2(0, Renderer.height - 40) * i , Vector2.Zero, 20, 800, Color.Red);
+            Body wall2 = new Body(new Vector2(Renderer.width - 40, 0) * i, Vector2.Zero, 800, 20, Color.White);
             walls.Add(wall);
             walls.Add(wall2);
         }
         
+        List<Body> allBodies = new();
+        allBodies.AddRange(slow);
+        allBodies.AddRange(fast);
         
         Raylib.InitWindow(Renderer.height, Renderer.width, "Simulation");
 
@@ -39,48 +50,65 @@ internal static class Program
             Raylib.SetTargetFPS(60);
             float dt = Raylib.GetFrameTime();
 
-            for (int i = 0; i < bodies.Count; i++)
+            for (int i = 0; i < allBodies.Count; i++)
             {
-                bodies[i].velocity.Y += gravity * dt;
-                bodies[i].position += bodies[i].velocity * dt;
-
-                float stateY = bodies[i].position.Y + bodies[i].radius;
-                float stateX = bodies[i].position.X + bodies[i].radius;
-
-
-                for (int b = 0; b < bodiesCount; b++)
-                {
+                allBodies[i].velocity.Y += gravity * dt;
+                allBodies[i].position += allBodies[i].velocity * dt;
+            }
+            for (int b = 0; b < allBodies.Count; b++)
+            {
+                var bodyA = allBodies[b];
                     
                     //столкновение боди с боди
-                    for (int d = b + 1; d < bodiesCount; d++)
+                    for (int d = b + 1; d < allBodies.Count; d++)
                     {
-                        var bodyA = bodies[b];
-                        var bodyB =  bodies[d];
-                        var normal = Renderer.Collision(bodyA, bodyB);
+                        var bodyB =  allBodies[d];
+                        var (normal, pen) = Renderer.Collision(bodyA, bodyB);
+                        
                         if (normal == Vector2.Zero) continue;
                         
-                        float velocityDotNormal = Vector2.Dot(bodyA.velocity, normal);
-                        var j = -(1.0f + 0.5f) * velocityDotNormal;
-                        var impulse = normal * j;
-                        bodyA.velocity += impulse;
+                        bodyA.position += normal * pen;
+                        
+                        Vector2 relativeVelocity = bodyA.velocity - bodyB.velocity;
+                        float velocityAlongNormal = Vector2.Dot(relativeVelocity, normal);
+                        
+                        if (velocityAlongNormal > 0) continue;
+                        
+                            float restitution = 0.5f; //упругость
+                            float j = -(1f + restitution) * velocityAlongNormal / 2f;
+                            Vector2 impulse = normal * j;
+                            bodyA.velocity += impulse;
+                            bodyB.velocity -= impulse;
+                        
                     }
 
                     //столкновение боди и стен
                     for (int w = 0; w < wallsCount; w++)
                     {
-                        
+                        var wall = walls[w];
+
+                        var (normal, pen) = Renderer.Collision(bodyA, wall);
+
+                        if (normal == Vector2.Zero) continue;
+
+                        bodyA.position += normal * pen;
+                        float velocityDotNormal = Vector2.Dot(bodyA.velocity, normal);
+
+                        if (velocityDotNormal < 0)
+                        {
+                            float j = -(1f + 0.5f) * velocityDotNormal;
+                            bodyA.velocity += normal * j;
+                        }
                     }
                 }
-                
-            }
             
             Raylib.BeginDrawing();
             Raylib.ClearBackground(Color.Black);
             Raylib.DrawText("Hello, world!", 20, 20, 20, Color.White);
 
-            foreach (var body in bodies)
+            foreach (var body in allBodies)
             {
-                Raylib.DrawRectangle((int)body.position.X, (int)body.position.Y, body.radius,body.radius , Color.White );
+                Raylib.DrawRectangle((int)body.position.X, (int)body.position.Y, body.width,body.height , body.color );
             }
             
 

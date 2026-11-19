@@ -6,16 +6,16 @@ public class Body
 {
     public Vector2 position;
     public Vector2 velocity;
-    public int radius;
-    public float mass;
+    public int height;
+    public int width;
     public Raylib_cs.Color color;
 
-    public Body(Vector2 position, Vector2 velocity, int radius, float mass, Raylib_cs.Color color)
+    public Body(Vector2 position, Vector2 velocity, int height, int width, Raylib_cs.Color color)
     {
         this.position = position;
         this.velocity = velocity;
-        this.radius = radius;
-        this.mass = mass;
+        this.height = height;
+        this.width = width;
         this.color = color;
     }
 }
