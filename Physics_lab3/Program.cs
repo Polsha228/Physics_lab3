@@ -2,82 +2,119 @@
 using Physics_lab3;
 using Raylib_cs;
 
-namespace HelloWorld;
+enum SimulationMode
+{
+    Discrete,
+    Multi,
+    CCD
+}
 
 internal static class Program
 {
     public static void Main()
     {
         int gravity = 980;
-        int bodiesCount = 50;
-        int wallsCount = 4;
-
-        Renderer renderer = new Renderer();
+        string nameModel = "Discret";
         
         var slow = Renderer.slowBodies;
         var fast = Renderer.fastBodies;
         var walls = Renderer.walls;
-        
-        var addSlow = Random.Shared.Next(0, bodiesCount);
-        var addFast = bodiesCount - addSlow;
-        //убрать ужас кошмар псж
+        var all = Renderer.allBodies;
 
-        for (int i = 0; i < addSlow; i++)
-        {
-            Body body = new Body(new Vector2(50, Random.Shared.Next(60, 740)), new Vector2(Random.Shared.Next(250, 800), 0), 20, 20, Color.Green);
-            slow.Add(body);
-        }
         
-        for (int i = 0; i < addFast; i++)
-        {
-            Body body = new Body(new Vector2(50, Random.Shared.Next(60, 740)), new Vector2(Random.Shared.Next(1500, 2500), 0), 20, 20, Color.White);
-            fast.Add(body);
-        }
 
-        for (int i = 0; i < wallsCount / 2; i++)
-        {
-            Body wall = new Body(new Vector2(0, Renderer.height - 40) * i , Vector2.Zero, 20, 800, Color.Red);
-            Body wall2 = new Body(new Vector2(Renderer.width - 40, 0) * i, Vector2.Zero, 800, 20, Color.White);
-            walls.Add(wall);
-            walls.Add(wall2);
-        }
+        Raylib.InitWindow(Renderer.width, Renderer.height, "Simulation");
         
-        List<Body> allBodies = new();
-        allBodies.AddRange(slow);
-        allBodies.AddRange(fast);
+        Raylib.SetTargetFPS(60);
         
-        Raylib.InitWindow(Renderer.height, Renderer.width, "Simulation");
-
+        const double physicsStep = 1f / 60f;
+        const float dt = (float)physicsStep;
+        double accumulator = 0.0;
+        
+        SimulationMode mode = SimulationMode.Discrete;
+        
+        Renderer.CreateBodies(all, slow, fast, walls);
+        
         while (!Raylib.WindowShouldClose())
         {
-            Raylib.SetTargetFPS(60);
-            float dt = Raylib.GetFrameTime();
+            accumulator += Raylib.GetFrameTime();
 
-            for (int i = 0; i < allBodies.Count; i++)
+            if (Raylib.IsKeyPressed(KeyboardKey.Q))
             {
-                allBodies[i].velocity.Y += gravity * dt;
-                allBodies[i].position += allBodies[i].velocity * dt;
+                nameModel = "Discret";
+                
+                mode = SimulationMode.Discrete;
+                
+                all.Clear();
+                fast.Clear();
+                slow.Clear();
+                walls.Clear();
+                
+                Renderer.CreateBodies(all, slow, fast, walls);
+                
+                accumulator = 0.0;
             }
-
-            Renderer.SlowCollision(slow, walls);
-            Renderer.SlowCollision(slow, walls);
-            Renderer.SlowCollision(slow, walls);
-            Renderer.SlowCollision(slow, walls);
-            Renderer.SlowCollision(slow, walls);
-            Renderer.SlowCollision(slow, walls);
-            Renderer.SlowCollision(slow, walls);
-            Renderer.SlowCollision(slow, walls);
-            Renderer.SlowCollision(slow, walls);
-            Renderer.SlowCollision(slow, walls);
-            Renderer.SlowCollision(slow, walls);
-            Renderer.FastCollision(fast, slow, walls);
+            
+            else if (Raylib.IsKeyPressed(KeyboardKey.W))
+            {
+                nameModel = "Multi-rate";
+                
+                mode = SimulationMode.Multi;
+                
+                all.Clear();
+                fast.Clear();
+                slow.Clear();
+                walls.Clear();
+                
+                Renderer.CreateBodies(all, slow, fast, walls);
+                
+                accumulator = 0.0;
+            }
+            
+            else if (Raylib.IsKeyPressed(KeyboardKey.E))
+            {
+                nameModel = "CCD";
+                
+                mode = SimulationMode.CCD;
+                
+                all.Clear();
+                fast.Clear();
+                slow.Clear();
+                walls.Clear();
+                
+                Renderer.CreateBodies(all, slow, fast, walls);
+                
+                accumulator = 0.0;
+            }
+            
+            while (accumulator >= physicsStep)
+            {
+                if (mode == SimulationMode.Discrete)
+                {
+                    Worlds.SimulateDiscrete(all, slow, fast, walls, dt, gravity);
+                }
+                else if (mode == SimulationMode.Multi)
+                {
+                    Worlds.SimulateMulti(slow, fast, walls, dt, gravity);
+                }
+                else if (mode == SimulationMode.CCD)
+                {
+                    Worlds.SimulateCCD(slow, fast, walls, dt, gravity);
+                }
+                Renderer.RemoveEscapedBodies(all, slow, fast, walls);
+                accumulator -= physicsStep;
+            }
             
             
             Raylib.BeginDrawing();
             Raylib.ClearBackground(Color.Black);
-            Raylib.DrawText("Hello, world!", 20, 20, 20, Color.White);
+            
+            
+            Raylib.DrawText(nameModel, 20, 20, 20, Color.White);
+            Raylib.DrawText( $"{fast.Count} / {Renderer.addFast}" , 20, 50, 20, Color.White);
+            Raylib.DrawText( $"{slow.Count} / {Renderer.addSlow}", 20, 80, 20, Color.White);
 
-            foreach (var body in allBodies)
+            foreach (var body in all)
             {
                 Raylib.DrawRectangle((int)body.position.X, (int)body.position.Y, body.width,body.height , body.color );
             }
